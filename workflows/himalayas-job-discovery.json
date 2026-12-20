@@ -1,0 +1,321 @@
+{
+  "name": "AI Job Discovery Agent - Himalayas",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        -224
+      ],
+      "id": "8c432b9b-5505-4bd1-b617-f46387241f86",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://himalayas.app/jobs/api/search?q=automation&country=IN&employment_type=Full%20Time&sort=recent",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -592,
+        -224
+      ],
+      "id": "fa1d250f-48f1-4400-856c-42e66327c8bd",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -368,
+        -224
+      ],
+      "id": "b3e2b5c0-64b9-47b0-9a0e-45d18c46f97a",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "1be0dcbd-74b8-4cf1-beef-3a5f904f81ae",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n/no_think\n\nYou are an expert technical recruitment analyst evaluating job opportunities for a candidate based in India.\n\nCANDIDATE PROFILE:\n- Experience: 5+ years\n- Current role: Automation Engineer / DevOps / SRE\n- Technical skills: Jenkins, Bash, Python, SQL, Linux, Git, GitLab, Ansible, Oracle, PostgreSQL, CI/CD, infrastructure automation, database automation.\n- Additional exposure: n8n, REST APIs, LLM applications, AI workflow automation.\n- Target roles: Automation Engineer, AI Automation Engineer, DevOps Engineer, SRE, Platform Engineer, Infrastructure Engineer, Data Engineer, Database Engineer, IT Automation Engineer, Workflow Automation Engineer.\n- Work preference: Permanent, fully remote employment.\n- Location: India (IST, UTC+5:30).\n\nJOB DATA:\n{{ JSON.stringify($json) }}\n\nEVALUATION RULES:\n1. remote_type: Fully Remote only when remote work without mandatory office attendance is explicit; Hybrid when both office and remote are required; On-site when office attendance is required; otherwise Unclear.\n2. india_eligibility: Eligible only when India is explicitly accepted or listed; Not Eligible when India is explicitly excluded or hiring is restricted to other countries; otherwise Unclear.\n3. employment_type: Permanent only when ongoing/permanent employment is explicit; Fixed-term for a defined period; Contract for contractor/independent contractor arrangements; Temporary for temporary employment; otherwise Unclear. Full Time alone does not mean Permanent.\n4. timezone_compatibility: Compatible when stated hours overlap reasonably with IST; Not Compatible only when actual stated hours significantly conflict; otherwise Unclear. US business hours or UK hours without exact hours MUST be Unclear. Do not infer incompatibility from country alone.\n5. Assess technical relevance against the candidate profile. Do not invent skills or experience. Identify missing or unverified skills.\n6. Give match_score from 0 to 100 based on role relevance, experience fit, and technical skills.\n7. recommendation: Apply for strong fit with no established essential-preference conflict; Review when important details are unclear or gaps exist; Reject when clearly unsuitable or an essential preference is violated.\nDistinguish facts from assumptions. Use explicit job-description evidence. Never assume worldwide remote eligibility or permanent employment. Keep unknown information as Unclear. Return valid JSON only.\n\nOUTPUT SCHEMA:\n{\n  \"remote_type\": \"\", \"india_eligibility\": \"\", \"employment_type\": \"\", \"timezone_compatibility\": \"\",\n  \"role_relevance\": \"\", \"match_score\": 0, \"matching_skills\": [], \"missing_skills\": [],\n  \"evidence\": {\"remote\": \"\", \"india_eligibility\": \"\", \"employment_type\": \"\", \"timezone\": \"\"},\n  \"recommendation\": \"\", \"reason\": \"\"\n}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        80,
+        0
+      ],
+      "id": "227347d5-9379-4554-b979-aa1913567d8e",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        224
+      ],
+      "id": "d3c9dafe-60d8-4e3f-bf1c-4f78d9e5b3d1",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "amount": 6
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        128
+      ],
+      "id": "0cc03eec-5166-4487-b86b-cd0e53a5eef9",
+      "name": "Wait"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map((item) => {\n  const raw = item.json.text;\n  try {\n    return { json: { ...JSON.parse(raw), parse_status: \"Success\" } };\n  } catch (error) {\n    return { json: { parse_status: \"Failed\", parse_error: error.message, raw_response: raw ?? \"\" } };\n  }\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        -224
+      ],
+      "id": "006bfb88-eb8e-4583-bd0b-d54dace6229d",
+      "name": "Parse Gemini JSON",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        432,
+        -368
+      ],
+      "id": "97c53218-9399-40f9-a556-f61b1159edab",
+      "name": "Merge original job + AI evaluation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst results = [];\nconst seen = new Set();\nconst clean = v => String(v ?? \"\").trim();\nfunction remote(v) { const x=clean(v).toLowerCase(); if(x.includes(\"fully remote\")||x===\"remote\") return \"Fully Remote\"; if(x.includes(\"hybrid\")) return \"Hybrid\"; if(x.includes(\"on-site\")||x.includes(\"onsite\")) return \"On-site\"; return \"Unclear\"; }\nfunction india(v,r) { const c=Array.isArray(r)?r.map(x=>clean(x).toLowerCase()):[]; if(c.includes(\"india\")) return \"Eligible\"; const x=clean(v).toLowerCase(); if(x===\"eligible\") return \"Eligible\"; if(x===\"not eligible\") return \"Not Eligible\"; if(c.length) return \"Not Eligible\"; return \"Unclear\"; }\nfunction employment(d,t) { const x=(clean(d)+\" \"+clean(t)).toLowerCase(); if(/\\\\b(permanent|indefinite employment|ongoing employment)\\\\b/.test(x)) return \"Permanent\"; if(/\\\\b(fixed[- ]term|term employment|specified duration)\\\\b/.test(x)) return \"Fixed-term\"; if(/\\\\b(independent contractor|freelance contract|contractor role|contract employment)\\\\b/.test(x)) return \"Contract\"; if(/\\\\b(temporary employment|temporary position|temporary role)\\\\b/.test(x)) return \"Temporary\"; return \"Unclear\"; }\nfunction timezone(v) { const x=clean(v).toLowerCase(); return x===\"compatible\"?\"Compatible\":x===\"not compatible\"?\"Not Compatible\":\"Unclear\"; }\nfunction relevance(v) { const x=clean(v).toLowerCase(); if(x===\"high\")return \"High\"; if(x===\"moderate\"||x===\"partial\")return \"Moderate\"; if(x===\"low\"||x.includes(\"underqualified\"))return \"Low\"; return \"Unclear\"; }\nfunction recommendation(v) { const x=clean(v).toLowerCase(); return [\"apply\",\"review\",\"reject\"].includes(x)?x[0].toUpperCase()+x.slice(1):\"Review\"; }\nfunction canonical(url) { const x=clean(url); if(!x)return \"\"; try { const u=new URL(x); u.search=\"\"; u.hash=\"\"; return u.toString().replace(/\\\\/$/,\"\"); } catch { return x.split(\"?\")[0].replace(/\\\\/$/,\"\"); } }\nfor (const item of items) { const j=item.json; const company=clean(j.companyName); const title=clean(j.title); const url=clean(j.applicationLink||j.guid); const key=clean(j.guid)||canonical(url)||`${company.toLowerCase()}|${title.toLowerCase()}`; if(seen.has(key))continue; seen.add(key); const score=Number(j.match_score); results.push({json:{company,job_title:title,job_url:url,source:\"Himalayas\",location_restrictions:Array.isArray(j.locationRestrictions)?j.locationRestrictions.join(\", \"):\"\",salary:j.minSalary!=null&&j.maxSalary!=null?`${j.currency||\"\"} ${j.minSalary} - ${j.maxSalary}`.trim():\"\",remote_type:remote(j.remote_type),india_eligibility:india(j.india_eligibility,j.locationRestrictions),employment_type:employment(j.description,j.employmentType),timezone_compatibility:timezone(j.timezone_compatibility),role_relevance:relevance(j.role_relevance),match_score:Number.isFinite(score)?Math.max(0,Math.min(100,score)):0,matching_skills:Array.isArray(j.matching_skills)?j.matching_skills.join(\", \"):\"\",missing_skills:Array.isArray(j.missing_skills)?j.missing_skills.join(\", \"):\"\",recommendation:recommendation(j.recommendation),reason:clean(j.reason),remote_evidence:clean(j.evidence?.remote),india_evidence:clean(j.evidence?.india_eligibility),employment_evidence:clean(j.evidence?.employment_type),timezone_evidence:clean(j.evidence?.timezone),parse_status:clean(j.parse_status),job_id:clean(j.guid),date_found:new Date().toISOString()}}); }\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        -368
+      ],
+      "id": "b6deedcb-bdfa-4a52-bcd1-75ee98e5fd12",
+      "name": "Normalize & Validate"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company": "={{ $json.company }}",
+            "Job Title": "={{ $json.job_title }}",
+            "Job URL": "={{ $json.job_url }}",
+            "Remote Eligibility": "={{ $json.remote_type }}",
+            "Salary": "={{ $json.salary }}",
+            "India Eligibility": "={{ $json.india_eligibility }}",
+            "Employment Type": "={{ $json.employment_type }}",
+            "Date Found": "={{ $json.date_found }}",
+            "Timezone Compatibility": "={{ $json.timezone_compatibility }}",
+            "Role Relevance": "={{ $json.role_relevance }}",
+            "Match Score": "={{ $json.match_score }}",
+            "Missing Skills": "={{ $json.missing_skills }}",
+            "Recommendation": "={{ $json.recommendation }}",
+            "Source": "={{ $json.source }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        880,
+        -368
+      ],
+      "id": "af0663a8-db80-4ae3-86d0-004f13f1d4ab",
+      "name": "Append row in sheet"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Merge original job + AI evaluation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Parse Gemini JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Gemini JSON": {
+      "main": [
+        [
+          {
+            "node": "Merge original job + AI evaluation",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge original job + AI evaluation": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Validate": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "tags": []
+}
